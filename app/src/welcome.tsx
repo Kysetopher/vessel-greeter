@@ -136,6 +136,7 @@ export function Welcome() {
               content: (
                 <div className="flex flex-col gap-2">
                   <HarnessRow id="claude" name="Claude Code" />
+                  <HarnessRow id="codex" name="Codex" />
                   <div className="flex items-center gap-3 border border-border px-3 py-2">
                     <Icon name="bot" className="size-4 shrink-0" />
                     <div className="flex flex-1 flex-col">
