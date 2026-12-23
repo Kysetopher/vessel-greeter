@@ -17,10 +17,12 @@ async function call<T>(type: string, data?: unknown): Promise<T> {
 }
 
 export const host = {
-  info: () => call<{ greetd: boolean; layer_shell: boolean; user: string; theme: { theme: string; colors: Record<string, string>; wallpaper?: string } | null }>("info"),
+  info: () => call<{ greetd: boolean; layer_shell: boolean; user: string; theme: { theme: string; colors: Record<string, string>; wallpaper?: string } | null; firstboot?: boolean }>("info"),
   begin: (user: string) => call<Step>("greetd.begin", { user }),
   respond: (answer: string | null) => call<Step>("greetd.respond", { answer }),
   start: () => call<true>("greetd.start", {}),
   cancel: () => call<true>("greetd.cancel"),
+  /** First boot only: the helper sets the user's password (and marks the machine set up). */
+  setPassword: (password: string) => call<true>("firstboot.set_password", { password }),
   power: (action: "restart" | "poweroff") => call<true>("power", { action }),
 };

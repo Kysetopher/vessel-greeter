@@ -7,12 +7,14 @@ import { Clock, PowerActions, PromptFlow, ScreenShell, type Prompt } from "@chri
 import { VesselAnimation } from "@chris/brand";
 import { applyOverrides, applyTheme } from "@chris/tokens/runtime";
 import { host, type Step } from "./host";
+import { Onboarding } from "./onboarding";
 
 /** How long the eye stays open before the desktop is asked for: the welcome. */
 const WELCOME_MS = 1800;
 
 type State =
   | { phase: "connecting" }
+  | { phase: "onboarding"; error: string; busy: boolean }
   | { phase: "asking"; prompt: Prompt | null; messages: Prompt[]; busy: boolean }
   | { phase: "welcome" }
   | { phase: "failed"; error: string };
@@ -68,6 +70,11 @@ function Greeter() {
       setWallpaper(known(info.theme?.wallpaper));
       if (!info.user) throw new Error("no user to sign in (screenhost --user)");
       setUser(info.user);
+      if (info.firstboot) {
+        // a new machine: no password yet; make one first, then the normal login below
+        setState({ phase: "onboarding", error: "", busy: false });
+        return;
+      }
       take(await host.begin(info.user));
     } catch (e) {
       setState({ phase: "failed", error: (e as Error).message });
@@ -79,6 +86,23 @@ function Greeter() {
     started.current = true;
     void begin();
   }, [begin]);
+
+  /** The first-boot flow is done: the helper sets the password, then this signs in with it. */
+  const onboard = async (password: string) => {
+    setState({ phase: "onboarding", error: "", busy: true });
+    try {
+      await host.setPassword(password);
+    } catch (e) {
+      setState({ phase: "onboarding", error: (e as Error).message, busy: false });
+      return;
+    }
+    try {
+      const first = await host.begin(user);
+      take(first.prompt?.kind === "secret" ? await host.respond(password) : first);
+    } catch (e) {
+      setState({ phase: "failed", error: (e as Error).message });
+    }
+  };
 
   const respond = async (answer: string | null) => {
     setState((s) => (s.phase === "asking" ? { ...s, busy: true } : s));
@@ -104,6 +128,8 @@ function Greeter() {
           <button autoFocus className="text-sm underline" onClick={() => void begin()}>Try again</button>
           <p className="text-xs text-muted-foreground">Ctrl+Alt+F2 opens a text login.</p>
         </div>
+      ) : state.phase === "onboarding" ? (
+        <Onboarding user={user} error={state.error} busy={state.busy} onDone={(pw) => void onboard(pw)} />
       ) : (
         <PromptFlow
           user={user}
