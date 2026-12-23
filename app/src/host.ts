@@ -27,6 +27,9 @@ export const host = {
   /** First run in the user's session: is a harness installed / signed in, and open its own sign-in window. */
   harnessStatus: (id: string) => call<{ installed: boolean; signed_in: boolean }>("harness.status", { id }),
   harnessLogin: (id: string) => call<true>("harness.login", { id }),
+  /** The desktop's themes (four colours each, for a preview) and the active one; switching runs the desktop's own `ui-theme`. */
+  themes: () => call<{ active: string; themes: { name: string; scheme: string; colors: string[] }[] }>("theme.list"),
+  setTheme: (name: string) => call<true>("theme.set", { name }),
   /** The welcome is done: it doesn't open again (the host closes the window). */
   welcomeFinish: () => call<true>("welcome.finish"),
   power: (action: "restart" | "poweroff") => call<true>("power", { action }),

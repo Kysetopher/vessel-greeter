@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Icon } from "@chris/ui";
 import { OnboardingFlow, ScreenShell } from "@chris/ui/screens";
 import { VesselAnimation } from "@chris/brand";
+import { applyOverrides, applyTheme } from "@chris/tokens/runtime";
 import { host } from "./host";
 
 type State = { installed: boolean; signed_in: boolean } | null;
@@ -32,16 +33,70 @@ function HarnessRow({ id, name }: { id: string; name: string }) {
   );
 }
 
+type Theme = { name: string; scheme: string; colors: string[] };
+
+/** The look of the desktop: a swatch per theme; a click switches the whole desktop (and this window follows). */
+function ThemePicker() {
+  const [themes, setThemes] = useState<Theme[]>([]);
+  const [active, setActive] = useState("");
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => { host.themes().then((r) => { setThemes(r.themes); setActive(r.active); }).catch((e: Error) => setError(e.message)); }, []);
+  const choose = async (name: string) => {
+    if (busy || name === active) return;
+    setBusy(name); setError("");
+    try {
+      await host.setTheme(name);
+      setActive(name);
+      const info = await host.info();     // ui-build wrote the new theme where this window reads it: follow it now
+      if (info.theme) { applyTheme(info.theme.theme); applyOverrides(info.theme.colors); }
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy("");
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="grid max-h-64 grid-cols-3 gap-2 overflow-y-auto pr-1" role="radiogroup" aria-label="Theme">
+        {themes.map((t) => (
+          <button
+            key={t.name}
+            type="button"
+            role="radio"
+            aria-checked={t.name === active}
+            disabled={!!busy}
+            onClick={() => void choose(t.name)}
+            className={"flex flex-col gap-1 border p-2 text-left text-xs " + (t.name === active ? "border-foreground" : "border-border hover:border-muted-foreground")}
+          >
+            <span className="flex h-4">{t.colors.map((c, i) => <span key={i} className="h-full flex-1" style={{ background: c }} />)}</span>
+            <span className="flex items-center justify-between text-foreground">{t.name}{busy === t.name ? <Icon name="loader-2" className="size-3" /> : t.name === active ? <Icon name="check" className="size-3" /> : null}</span>
+          </button>
+        ))}
+      </div>
+      <p className="min-h-4 text-xs text-muted-foreground" role="status">{error || (themes.length ? "Pick one; you can change it any time in Settings." : "Loading…")}</p>
+    </div>
+  );
+}
+
 /**
  * First run in the user's session (screenhost `#welcome`, a normal window): choose and sign in to your assistants. Each
  * harness signs in through its own flow in a terminal window; this only shows who is signed in. More harnesses
  * (Codex) and the theme follow as they are built (docs/iso.md → First boot).
  */
 export function Welcome() {
+  const [index, setIndex] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
+  // keyboard only: each step puts the focus on its Next button, so Enter goes on without a mouse
+  useEffect(() => {
+    const buttons = box.current?.querySelectorAll("button");
+    buttons?.[buttons.length - 1]?.focus();
+  }, [index]);
   return (
     <ScreenShell logo={<VesselAnimation className="size-20 text-foreground" state="default" />}>
-      <div className="w-[28rem] max-w-full">
+      <div className="w-[28rem] max-w-full" ref={box}>
         <OnboardingFlow
+          index={index}
+          onIndexChange={setIndex}
           finishLabel="Start"
           onFinish={() => void host.welcomeFinish().catch(() => {})}
           steps={[
@@ -63,6 +118,7 @@ export function Welcome() {
                 </div>
               ),
             },
+            { id: "theme", title: "Pick a look", skippable: true, content: <ThemePicker /> },
             {
               id: "ready",
               title: "You're set",
