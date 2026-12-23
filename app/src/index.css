@@ -1,0 +1,10 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+/* Shared design tokens: colours, sizes, fonts (github.com/Kysetopher/design-system). Baked into the bundle: the login
+   screen has no ~/.config; it follows the theme when the package is rebuilt. */
+@import "@chris/tokens/theme.css";
+@import "@chris/ui/ui.css";
+
+:root { color-scheme: dark; }
+html, body, #root { height: 100%; margin: 0; background: var(--color-background); overflow: hidden; }
+body { font-family: var(--font-sans); color: var(--color-foreground); }

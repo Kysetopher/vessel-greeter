@@ -1,0 +1,26 @@
+// The page's view of screenhost (docs/screenhost.md): window.host is injected before the page loads.
+import type { Prompt } from "@chris/ui/screens";
+
+export type Step = { messages: Prompt[]; prompt: Prompt | null; accepted: boolean };
+type Reply<T> = { ok: true; value: T } | { ok: false; error: string };
+declare global {
+  interface Window {
+    host?: { call: (type: string, data?: unknown) => Promise<Reply<unknown>>; on: (type: string, fn: (d: unknown) => void) => void };
+  }
+}
+
+async function call<T>(type: string, data?: unknown): Promise<T> {
+  if (!window.host) throw new Error("not running inside screenhost");
+  const r = (await window.host.call(type, data)) as Reply<T>;
+  if (!r.ok) throw new Error(r.error);
+  return r.value;
+}
+
+export const host = {
+  info: () => call<{ greetd: boolean; layer_shell: boolean; user: string; theme: { theme: string; colors: Record<string, string>; wallpaper?: string } | null }>("info"),
+  begin: (user: string) => call<Step>("greetd.begin", { user }),
+  respond: (answer: string | null) => call<Step>("greetd.respond", { answer }),
+  start: () => call<true>("greetd.start", {}),
+  cancel: () => call<true>("greetd.cancel"),
+  power: (action: "restart" | "poweroff") => call<true>("power", { action }),
+};
