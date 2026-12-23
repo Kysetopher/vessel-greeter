@@ -24,5 +24,10 @@ export const host = {
   cancel: () => call<true>("greetd.cancel"),
   /** First boot only: the helper sets the user's password (and marks the machine set up). */
   setPassword: (password: string) => call<true>("firstboot.set_password", { password }),
+  /** First run in the user's session: is a harness installed / signed in, and open its own sign-in window. */
+  harnessStatus: (id: string) => call<{ installed: boolean; signed_in: boolean }>("harness.status", { id }),
+  harnessLogin: (id: string) => call<true>("harness.login", { id }),
+  /** The welcome is done: it doesn't open again (the host closes the window). */
+  welcomeFinish: () => call<true>("welcome.finish"),
   power: (action: "restart" | "poweroff") => call<true>("power", { action }),
 };

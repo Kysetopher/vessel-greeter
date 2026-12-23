@@ -8,6 +8,7 @@ import { VesselAnimation } from "@chris/brand";
 import { applyOverrides, applyTheme } from "@chris/tokens/runtime";
 import { host, type Step } from "./host";
 import { Onboarding } from "./onboarding";
+import { Welcome } from "./welcome";
 
 /** How long the eye stays open before the desktop is asked for: the welcome. */
 const WELCOME_MS = 1800;
@@ -144,4 +145,4 @@ function Greeter() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(location.hash === "#wallpaper" ? <Wallpaper /> : <Greeter />);
+createRoot(document.getElementById("root")!).render(location.hash === "#wallpaper" ? <Wallpaper /> : location.hash === "#welcome" ? <Welcome /> : <Greeter />);
