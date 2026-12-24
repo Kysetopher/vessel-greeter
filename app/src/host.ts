@@ -27,6 +27,11 @@ export const host = {
   /** First run in the user's session: is a harness installed / signed in, and open its own sign-in window. */
   harnessStatus: (id: string) => call<{ installed: boolean; signed_in: boolean }>("harness.status", { id }),
   harnessLogin: (id: string) => call<true>("harness.login", { id }),
+  /** The hardware check: what this machine has, the best local model it runs well, what a bigger one needs. */
+  modelCheck: () => call<ModelCheck>("model.check"),
+  /** Download the recommended model in the background (the host refuses anything else); poll modelStatus. */
+  modelPull: (model: string) => call<true>("model.pull", { model }),
+  modelStatus: () => call<{ state: "idle" | "pulling" | "done" | "error"; model: string; percent: number; error: string }>("model.status"),
   /** Open one of a fixed list of apps ("assistant", "terminal"). */
   openApp: (id: string) => call<true>("app.open", { id }),
   /** The desktop's themes (four colours each, for a preview) and the active one; switching runs the desktop's own `ui-theme`. */
@@ -35,4 +40,10 @@ export const host = {
   /** The welcome is done: it doesn't open again (the host closes the window). */
   welcomeFinish: () => call<true>("welcome.finish"),
   power: (action: "restart" | "poweroff") => call<true>("power", { action }),
+};
+
+export type ModelCheck = {
+  hardware: { ram_gb: number; cores: number; gpu: string; vram_gb: number; virtual: boolean; virt: string; disk_free_gb: number };
+  recommendation: { model: string | null; size_gb: number; why: string; advice: string; verdict: "ok" | "cloud"; upgrade: { model: string; needs: string } | null };
+  voice: boolean;
 };

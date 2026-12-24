@@ -3,7 +3,8 @@ import { Button, Icon } from "@chris/ui";
 import { OnboardingFlow, ScreenShell } from "@chris/ui/screens";
 import { VesselAnimation } from "@chris/brand";
 import { applyOverrides, applyTheme } from "@chris/tokens/runtime";
-import { host } from "./host";
+import { HarnessMark } from "./brand-icons";
+import { host, type ModelCheck } from "./host";
 
 type State = { installed: boolean; signed_in: boolean } | null;
 
@@ -21,7 +22,7 @@ function HarnessRow({ id, name }: { id: string; name: string }) {
   const label = !st ? "Checking…" : !st.installed ? "Not installed" : st.signed_in ? "Signed in" : "Signed out";
   return (
     <div className="flex items-center gap-3 border border-border px-3 py-2">
-      <Icon name={st?.signed_in ? "check" : "bot"} className="size-4 shrink-0" />
+      <HarnessMark id={id} className="size-5 shrink-0" />
       <div className="flex flex-1 flex-col">
         <span className="text-sm text-foreground">{name}</span>
         <span className="text-xs text-muted-foreground" role="status">{error || label}</span>
@@ -29,6 +30,46 @@ function HarnessRow({ id, name }: { id: string; name: string }) {
       {st?.installed && !st.signed_in && (
         <Button type="button" variant="primary" onClick={() => { setError(""); host.harnessLogin(id).catch((e: Error) => setError(e.message)); }}>Sign in</Button>
       )}
+    </div>
+  );
+}
+
+/** Your computer: what it has, the best local model for it and why, what a bigger one needs; download it (or skip). */
+function ModelStep() {
+  const [c, setC] = useState<ModelCheck | null>(null);
+  const [st, setSt] = useState<{ state: string; percent: number; error: string }>({ state: "idle", percent: 0, error: "" });
+  const [error, setError] = useState("");
+  useEffect(() => { host.modelCheck().then(setC).catch((e: Error) => setError(e.message)); }, []);
+  useEffect(() => {
+    const t = setInterval(() => host.modelStatus().then(setSt).catch(() => {}), 1500);
+    return () => clearInterval(t);
+  }, []);
+  if (!c) return <p className="text-sm text-muted-foreground" role="status">{error || "Looking at this computer…"}</p>;
+  const h = c.hardware, r = c.recommendation;
+  const machine = `${h.ram_gb} GB memory, ${h.cores} processor cores` + (h.vram_gb && !h.virtual ? `, ${h.vram_gb} GB of video memory` : "") + (h.virtual ? ", in a virtual machine" : "") + `, ${h.disk_free_gb} GB free`;
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-xs text-muted-foreground">{machine}</p>
+      {r.model ? (
+        <div className="flex flex-col gap-2 border border-border px-3 py-2">
+          <span className="text-sm text-foreground">Best for this computer: {r.model} ({r.size_gb} GB)</span>
+          <span className="text-xs text-muted-foreground">It {r.why}.</span>
+          {st.state === "pulling" && <div className="h-1 w-full bg-border"><div className="h-1 bg-foreground" style={{ width: `${st.percent}%` }} /></div>}
+          <span className="text-xs text-muted-foreground" role="status">
+            {st.state === "pulling" ? `Downloading… ${st.percent}%` : st.state === "done" ? "Ready. Your assistant runs on this computer." : st.error || (error ? error : "")}
+          </span>
+          {st.state !== "pulling" && st.state !== "done" && (
+            <div><Button type="button" variant="primary" onClick={() => { setError(""); host.modelPull(r.model!).catch((e: Error) => setError(e.message)); }}>{st.state === "error" ? "Try again" : "Download it"}</Button></div>
+          )}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-1 border border-border px-3 py-2">
+          <span className="text-sm text-foreground">This computer is too small for a local model.</span>
+          <span className="text-xs text-muted-foreground">Sign in to Claude or Codex in the next step, or give it more memory.</span>
+        </div>
+      )}
+      {r.upgrade && <p className="text-xs text-muted-foreground">{r.upgrade.needs}.</p>}
+      <p className="text-xs text-muted-foreground">You can keep going while it downloads, or skip: no internet needed to use the desktop.</p>
     </div>
   );
 }
@@ -129,6 +170,7 @@ export function Welcome() {
           finishLabel="Start"
           onFinish={() => void host.welcomeFinish().catch(() => {})}
           steps={[
+            { id: "model", title: "Your computer", skippable: true, content: <ModelStep /> },
             {
               id: "assistants",
               title: "Your assistants",
