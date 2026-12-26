@@ -34,6 +34,35 @@ function HarnessRow({ id, name }: { id: string; name: string }) {
   );
 }
 
+/** Voice (speech in and out): optional, about 430 MB, shown only where the check says it fits. */
+function VoiceRow() {
+  const [st, setSt] = useState<{ state: string; percent: number; error: string; installed: boolean } | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let alive = true;
+    const poll = () => host.voiceStatus().then((s) => alive && setSt(s)).catch(() => {});
+    void poll();
+    const t = setInterval(poll, 1500);
+    return () => { alive = false; clearInterval(t); };
+  }, []);
+  if (!st) return null;
+  const done = st.installed || st.state === "done";
+  const pulling = st.state === "pulling";
+  return (
+    <div className="flex flex-col gap-2 border border-border px-3 py-2">
+      <span className="text-sm text-foreground">Talk to your assistant (optional)</span>
+      <span className="text-xs text-muted-foreground">Speech in and out, all on this computer. About 430 MB.</span>
+      {pulling && <div className="h-1 w-full bg-border"><div className="h-1 bg-foreground" style={{ width: `${st.percent}%` }} /></div>}
+      <span className="text-xs text-muted-foreground" role="status">
+        {done ? "Ready." : pulling ? `Downloading… ${st.percent}%` : st.error || error}
+      </span>
+      {!done && !pulling && (
+        <div><Button type="button" onClick={() => { setError(""); host.voicePull().catch((e: Error) => setError(e.message)); }}>{st.state === "error" ? "Try again" : "Download voice"}</Button></div>
+      )}
+    </div>
+  );
+}
+
 /** Your computer: what it has, the best local model for it and why, what a bigger one needs; download it (or skip). */
 function ModelStep() {
   const [c, setC] = useState<ModelCheck | null>(null);
@@ -69,6 +98,7 @@ function ModelStep() {
         </div>
       )}
       {r.upgrade && <p className="text-xs text-muted-foreground">{r.upgrade.needs}.</p>}
+      {c.voice && <VoiceRow />}
       <p className="text-xs text-muted-foreground">You can keep going while it downloads, or skip: no internet needed to use the desktop.</p>
     </div>
   );

@@ -31,6 +31,9 @@ export const host = {
   modelCheck: () => call<ModelCheck>("model.check"),
   /** Download the recommended model in the background (the host refuses anything else); poll modelStatus. */
   modelPull: (model: string) => call<true>("model.pull", { model }),
+  /** Download the voice models (speech in and out) in the background; poll voiceStatus. The host refuses it where voice doesn't fit. */
+  voicePull: () => call<true>("voice.pull"),
+  voiceStatus: () => call<{ state: "idle" | "pulling" | "done" | "error"; percent: number; error: string; installed: boolean }>("voice.status"),
   modelStatus: () => call<{ state: "idle" | "pulling" | "done" | "error"; model: string; percent: number; error: string }>("model.status"),
   /** Open one of a fixed list of apps ("assistant", "terminal"). */
   openApp: (id: string) => call<true>("app.open", { id }),
