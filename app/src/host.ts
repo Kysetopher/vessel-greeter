@@ -25,7 +25,7 @@ export const host = {
   /** First boot only: the helper sets the user's password (and marks the machine set up). */
   setPassword: (password: string) => call<true>("firstboot.set_password", { password }),
   /** First run in the user's session: is a harness installed / signed in, and open its own sign-in window. */
-  harnessStatus: (id: string) => call<{ installed: boolean; signed_in: boolean }>("harness.status", { id }),
+  harnessStatus: (id: string) => call<{ installed: boolean; signed_in: boolean; unchecked?: boolean }>("harness.status", { id }),
   harnessLogin: (id: string) => call<true>("harness.login", { id }),
   /** The hardware check: what this machine has, the best local model it runs well, what a bigger one needs. */
   modelCheck: () => call<ModelCheck>("model.check"),
@@ -34,6 +34,8 @@ export const host = {
   /** Download the voice models (speech in and out) in the background; poll voiceStatus. The host refuses it where voice doesn't fit. */
   voicePull: () => call<true>("voice.pull"),
   voiceStatus: () => call<{ state: "idle" | "pulling" | "done" | "error"; percent: number; error: string; installed: boolean }>("voice.status"),
+  /** Names of the models on disk in the local Ollama (empty when there is none). */
+  modelInstalled: () => call<string[]>("model.installed"),
   modelStatus: () => call<{ state: "idle" | "pulling" | "done" | "error"; model: string; percent: number; error: string }>("model.status"),
   /** Open one of a fixed list of apps ("assistant", "terminal"). */
   openApp: (id: string) => call<true>("app.open", { id }),

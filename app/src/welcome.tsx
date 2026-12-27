@@ -6,9 +6,31 @@ import { applyOverrides, applyTheme } from "@chris/tokens/runtime";
 import { HarnessMark } from "./brand-icons";
 import { host, type ModelCheck } from "./host";
 
-type State = { installed: boolean; signed_in: boolean } | null;
+type State = { installed: boolean; signed_in: boolean; unchecked?: boolean } | null;
 
 /** One harness: its own status, and a button that opens its own sign-in (a terminal window; nothing passes through here). */
+/** The local assistant: says whether a model is on disk, so it never claims to work when it cannot answer. */
+function LocalRow() {
+  const [models, setModels] = useState<string[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const poll = () => host.modelInstalled().then((m) => alive && setModels(m)).catch(() => {});
+    void poll();
+    const t = setInterval(poll, 3000);   // picks up a download that finishes in the first step
+    return () => { alive = false; clearInterval(t); };
+  }, []);
+  const text = models === null ? "Checking…" : models.length ? "Included. Runs on this computer." : "No model downloaded yet. Connect Claude Code or Codex, or download one when you are online.";
+  return (
+    <div className="flex items-center gap-3 border border-border px-3 py-2">
+      <Icon name="bot" className="size-4 shrink-0" />
+      <div className="flex flex-1 flex-col">
+        <span className="text-sm text-foreground">Local assistant</span>
+        <span className="text-xs text-muted-foreground" role="status">{text}</span>
+      </div>
+    </div>
+  );
+}
+
 function HarnessRow({ id, name }: { id: string; name: string }) {
   const [st, setSt] = useState<State>(null);
   const [error, setError] = useState("");
@@ -19,7 +41,7 @@ function HarnessRow({ id, name }: { id: string; name: string }) {
     const t = setInterval(poll, 3000);   // picks up the sign-in as soon as it finishes in the other window
     return () => { alive = false; clearInterval(t); };
   }, [id]);
-  const label = !st ? "Checking…" : !st.installed ? "Not installed" : st.signed_in ? "Signed in" : "Signed out";
+  const label = !st ? "Checking…" : !st.installed ? "Not installed" : st.signed_in ? "Signed in" : st.unchecked ? "Could not check (no internet?)" : "Signed out";
   return (
     <div className="flex items-center gap-3 border border-border px-3 py-2">
       <HarnessMark id={id} className="size-5 shrink-0" />
@@ -209,13 +231,7 @@ export function Welcome() {
                 <div className="flex flex-col gap-2">
                   <HarnessRow id="claude" name="Claude Code" />
                   <HarnessRow id="codex" name="Codex" />
-                  <div className="flex items-center gap-3 border border-border px-3 py-2">
-                    <Icon name="bot" className="size-4 shrink-0" />
-                    <div className="flex flex-1 flex-col">
-                      <span className="text-sm text-foreground">Local assistant</span>
-                      <span className="text-xs text-muted-foreground">Included. Runs on this computer.</span>
-                    </div>
-                  </div>
+                  <LocalRow />
                   <p className="text-xs text-muted-foreground">Sign in to the ones you use. You can add more later in Settings.</p>
                 </div>
               ),
