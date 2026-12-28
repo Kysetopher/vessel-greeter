@@ -34,6 +34,7 @@ function LocalRow() {
 function HarnessRow({ id, name }: { id: string; name: string }) {
   const [st, setSt] = useState<State>(null);
   const [error, setError] = useState("");
+  const [started, setStarted] = useState(false);   // Sign in clicked: a browser page should have opened
   useEffect(() => {
     let alive = true;
     const poll = () => host.harnessStatus(id).then((s) => alive && setSt(s)).catch(() => {});
@@ -47,10 +48,13 @@ function HarnessRow({ id, name }: { id: string; name: string }) {
       <HarnessMark id={id} className="size-5 shrink-0" />
       <div className="flex flex-1 flex-col">
         <span className="text-sm text-foreground">{name}</span>
-        <span className="text-xs text-muted-foreground" role="status">{error || label}</span>
+        <span className="text-xs text-muted-foreground" role="status">{error || (started && st && !st.signed_in ? "Finish signing in on the page that opened in the browser." : label)}</span>
+        {started && st && !st.signed_in && (
+          <button type="button" className="w-fit text-xs text-muted-foreground underline" onClick={() => { setError(""); host.harnessLogin(id, true).catch((e: Error) => setError(e.message)); }}>Page did not open? Show the sign-in window</button>
+        )}
       </div>
       {st?.installed && !st.signed_in && (
-        <Button type="button" variant="primary" onClick={() => { setError(""); host.harnessLogin(id).catch((e: Error) => setError(e.message)); }}>Sign in</Button>
+        <Button type="button" variant="primary" onClick={() => { setError(""); setStarted(true); host.harnessLogin(id).catch((e: Error) => setError(e.message)); }}>Sign in</Button>
       )}
     </div>
   );
