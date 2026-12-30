@@ -39,7 +39,7 @@ export function Onboarding({ user, error, busy, onDone }: { user: string; error:
         steps={[
           {
             id: "welcome",
-            title: "Welcome to Vessel",
+            title: "Welcome to Hull",
             content: (
               <p className="text-sm text-muted-foreground">
                 A desktop your AI agent can manage. It takes a minute to set up: first a password for <b className="text-foreground">{user}</b>.

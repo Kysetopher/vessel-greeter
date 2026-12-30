@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 
 // The login screen: a static bundle that screenhost shows full-screen (docs/screenhost.md). Relative base, so it
-// loads from file:// out of the Nix store. @chris/brand is the brand repo (the Vessel logo; kept out of ui), so it
+// loads from file:// out of the Nix store. @chris/brand is the brand repo (the Hull logo; kept out of ui), so it
 // is not an npm dependency: BRAND_DIR points at a checkout (default ../brand; the Nix build gives its copy). Its
 // own imports (gsap) resolve from this project.
 const here = import.meta.dirname;

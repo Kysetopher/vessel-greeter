@@ -4,7 +4,7 @@ import "./index.css";
 import { Icon } from "@chris/ui";
 import { Splash, splashIds } from "@chris/ui/splash";
 import { Clock, PowerActions, PromptFlow, ScreenShell, type Prompt } from "@chris/ui/screens";
-import { VesselAnimation } from "@chris/brand";
+import { HullAnimation } from "@chris/brand";
 import { applyOverrides, applyTheme } from "@chris/tokens/runtime";
 import { host, type Step } from "./host";
 import { Onboarding } from "./onboarding";
@@ -118,7 +118,7 @@ function Greeter() {
   return (
     <ScreenShell
       background={wallpaper ? <Splash name={wallpaper} /> : undefined}
-      logo={<VesselAnimation className="size-24 text-foreground" state={eyeOpen ? "pyramid-eye-open" : "default"} />}
+      logo={<HullAnimation className="size-24 text-foreground" state={eyeOpen ? "pyramid-eye-open" : "default"} />}
       footerStart={<Clock />}
       footerEnd={<PowerActions actions={["restart", "poweroff"]} disabled={eyeOpen} onAction={(a) => void host.power(a === "restart" ? "restart" : "poweroff").catch(() => {})} />}
     >

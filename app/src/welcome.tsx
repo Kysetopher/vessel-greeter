@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Icon } from "@chris/ui";
 import { OnboardingFlow, ScreenShell } from "@chris/ui/screens";
-import { VesselAnimation } from "@chris/brand";
+import { HullAnimation } from "@chris/brand";
 import { applyOverrides, applyTheme } from "@chris/tokens/runtime";
 import { HarnessMark } from "./brand-icons";
 import { host, type ModelCheck } from "./host";
@@ -218,7 +218,7 @@ export function Welcome() {
     buttons?.[buttons.length - 1]?.focus();
   }, [index]);
   return (
-    <ScreenShell logo={<VesselAnimation className="size-20 text-foreground" state="default" />}>
+    <ScreenShell logo={<HullAnimation className="size-20 text-foreground" state="default" />}>
       <div className="w-[28rem] max-w-full" ref={box}>
         <OnboardingFlow
           index={index}
