@@ -6,7 +6,7 @@ import { applyOverrides, applyTheme } from "@chris/tokens/runtime";
 import { HarnessMark } from "./brand-icons";
 import { host, type ModelCheck } from "./host";
 
-type State = { installed: boolean; signed_in: boolean; unchecked?: boolean } | null;
+type State = { installed: boolean; signed_in: boolean; unchecked?: boolean; window_only?: boolean } | null;
 
 /** One harness: its own status, and a button that opens its own sign-in (a terminal window; nothing passes through here). */
 /** The local assistant: says whether a model is on disk, so it never claims to work when it cannot answer. */
@@ -48,8 +48,8 @@ function HarnessRow({ id, name }: { id: string; name: string }) {
       <HarnessMark id={id} className="size-5 shrink-0" />
       <div className="flex flex-1 flex-col">
         <span className="text-sm text-foreground">{name}</span>
-        <span className="text-xs text-muted-foreground" role="status">{error || (started && st && !st.signed_in ? "Finish signing in on the page that opened in the browser." : label)}</span>
-        {started && st && !st.signed_in && (
+        <span className="text-xs text-muted-foreground" role="status">{error || (started && st && !st.signed_in ? (st.window_only ? "Finish signing in in the window that opened." : "Finish signing in on the page that opened in the browser.") : label)}</span>
+        {started && st && !st.signed_in && !st.window_only && (
           <button type="button" className="w-fit text-xs text-muted-foreground underline" onClick={() => { setError(""); host.harnessLogin(id, true).catch((e: Error) => setError(e.message)); }}>Page did not open? Show the sign-in window</button>
         )}
       </div>

@@ -25,7 +25,7 @@ export const host = {
   /** First boot only: the helper sets the user's password (and marks the machine set up). */
   setPassword: (password: string) => call<true>("firstboot.set_password", { password }),
   /** First run in the user's session: is a harness installed / signed in, and open its own sign-in window. */
-  harnessStatus: (id: string) => call<{ installed: boolean; signed_in: boolean; unchecked?: boolean }>("harness.status", { id }),
+  harnessStatus: (id: string) => call<{ installed: boolean; signed_in: boolean; unchecked?: boolean; window_only?: boolean }>("harness.status", { id }),
   harnessLogin: (id: string, window = false) => call<true>("harness.login", { id, window }),
   /** The hardware check: what this machine has, the best local model it runs well, what a bigger one needs. */
   modelCheck: () => call<ModelCheck>("model.check"),
