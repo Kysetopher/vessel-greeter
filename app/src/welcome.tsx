@@ -236,6 +236,7 @@ export function Welcome() {
                   <HarnessRow id="claude" name="Claude Code" />
                   <HarnessRow id="codex" name="Codex" />
                   <HarnessRow id="gemini" name="Gemini CLI" />
+                  <HarnessRow id="opencode" name="OpenCode" />
                   <LocalRow />
                   <p className="text-xs text-muted-foreground">Sign in to the ones you use. You can add more later in Settings.</p>
                 </div>
