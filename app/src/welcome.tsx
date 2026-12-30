@@ -19,7 +19,7 @@ function LocalRow() {
     const t = setInterval(poll, 3000);   // picks up a download that finishes in the first step
     return () => { alive = false; clearInterval(t); };
   }, []);
-  const text = models === null ? "Checking…" : models.length ? "Included. Runs on this computer." : "No model downloaded yet. Connect Claude Code or Codex, or download one when you are online.";
+  const text = models === null ? "Checking…" : models.length ? "Included. Runs on this computer." : "No model downloaded yet. Connect Claude Code, Codex or Gemini CLI, or download one when you are online.";
   return (
     <div className="flex items-center gap-3 border border-border px-3 py-2">
       <Icon name="bot" className="size-4 shrink-0" />
@@ -120,7 +120,7 @@ function ModelStep() {
       ) : (
         <div className="flex flex-col gap-1 border border-border px-3 py-2">
           <span className="text-sm text-foreground">This computer is too small for a local model.</span>
-          <span className="text-xs text-muted-foreground">Sign in to Claude or Codex in the next step, or give it more memory.</span>
+          <span className="text-xs text-muted-foreground">Sign in to Claude, Codex or Gemini in the next step, or give it more memory.</span>
         </div>
       )}
       {r.upgrade && <p className="text-xs text-muted-foreground">{r.upgrade.needs}.</p>}
@@ -218,7 +218,7 @@ export function Welcome() {
     buttons?.[buttons.length - 1]?.focus();
   }, [index]);
   return (
-    <ScreenShell logo={<HullAnimation className="size-20 text-foreground" state="default" />}>
+    <ScreenShell logo={<HullAnimation className="size-20 text-foreground" design="mesh" state="default" />}>
       <div className="w-[28rem] max-w-full" ref={box}>
         <OnboardingFlow
           index={index}
@@ -235,6 +235,7 @@ export function Welcome() {
                 <div className="flex flex-col gap-2">
                   <HarnessRow id="claude" name="Claude Code" />
                   <HarnessRow id="codex" name="Codex" />
+                  <HarnessRow id="gemini" name="Gemini CLI" />
                   <LocalRow />
                   <p className="text-xs text-muted-foreground">Sign in to the ones you use. You can add more later in Settings.</p>
                 </div>
