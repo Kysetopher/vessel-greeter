@@ -16,9 +16,6 @@ async function call<T>(type: string, data?: unknown): Promise<T> {
   return r.value;
 }
 
-/** The cloud model keys (Groq, Gemini): which are set. No key material ever comes back. */
-export type ProviderKeys = { providers: { id: string; name: string; set: boolean; key_page: string }[] };
-
 export const host = {
   info: () => call<{ greetd: boolean; layer_shell: boolean; user: string; theme: { theme: string; colors: Record<string, string>; wallpaper?: string } | null; firstboot?: boolean }>("info"),
   begin: (user: string) => call<Step>("greetd.begin", { user }),
@@ -29,13 +26,10 @@ export const host = {
   setPassword: (password: string) => call<true>("firstboot.set_password", { password }),
   /** First run in the user's session: is a harness installed / signed in, and open its own sign-in window. */
   harnessStatus: (id: string) =>
-    call<{ installed: boolean; signed_in: boolean; unchecked?: boolean; window_only?: boolean; installable?: boolean; installing?: boolean; error?: string }>("harness.status", { id }),
+    call<{ installed: boolean; signed_in: boolean; unchecked?: boolean; window_only?: boolean; installable?: boolean; installing?: boolean; percent?: number; error?: string; keys?: string[] }>("harness.status", { id }),
   /** Download a harness the image leaves out (Claude Code, Codex): from its maker, into the user's own profile. */
   harnessInstall: (id: string) => call<true>("harness.install", { id }),
   harnessLogin: (id: string, window = false) => call<true>("harness.login", { id, window }),
-  providersStatus: () => call<ProviderKeys>("providers.status"),
-  providersSet: (id: string, key: string) => call<ProviderKeys>("providers.set", { id, key }),
-  providersRemove: (id: string) => call<ProviderKeys>("providers.remove", { id }),
   /** The hardware check: what this machine has, the best local model it runs well, what a bigger one needs. */
   modelCheck: () => call<ModelCheck>("model.check"),
   /** Download the recommended model in the background (the host refuses anything else); poll modelStatus. */
@@ -46,6 +40,8 @@ export const host = {
   /** Names of the models on disk in the local Ollama (empty when there is none). */
   modelInstalled: () => call<string[]>("model.installed"),
   modelStatus: () => call<{ state: "idle" | "pulling" | "done" | "error"; model: string; percent: number; error: string }>("model.status"),
+  /** The desktop's apps and what each does, as the start menu lists them. */
+  apps: () => call<{ name: string; about: string }[]>("apps.list"),
   /** Open one of a fixed list of apps ("assistant", "terminal"). */
   openApp: (id: string) => call<true>("app.open", { id }),
   /** The desktop's themes (four colours each, for a preview) and the active one; switching runs the desktop's own `ui-theme`. */

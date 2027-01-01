@@ -1,75 +1,49 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, Icon, Input } from "@chris/ui";
+import { Button, Icon } from "@chris/ui";
 import { OnboardingFlow, ScreenShell } from "@chris/ui/screens";
 import { HullAnimation } from "@chris/brand";
 import { applyOverrides, applyTheme } from "@chris/tokens/runtime";
 import { HarnessMark } from "./brand-icons";
-import { host, type ModelCheck, type ProviderKeys } from "./host";
+import { host, type ModelCheck } from "./host";
 
 type State = Awaited<ReturnType<typeof host.harnessStatus>> | null;
+
+/** A download's bar: the same one for a model, voice and an assistant. */
+function Bar({ percent }: { percent: number }) {
+  return (
+    <div className="h-1 w-full bg-border" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+      <div className="h-1 bg-foreground" style={{ width: `${percent}%` }} />
+    </div>
+  );
+}
 
 /** One harness: its own status, and a button that opens its own sign-in (a terminal window; nothing passes through here). */
 /** The local assistant: says whether a model is on disk, so it never claims to work when it cannot answer. */
 function LocalRow() {
   const [models, setModels] = useState<string[] | null>(null);
+  const [pull, setPull] = useState<Awaited<ReturnType<typeof host.modelStatus>> | null>(null);
   useEffect(() => {
     let alive = true;
-    const poll = () => host.modelInstalled().then((m) => alive && setModels(m)).catch(() => {});
+    const poll = () => {
+      host.modelInstalled().then((m) => alive && setModels(m)).catch(() => {});
+      host.modelStatus().then((p) => alive && setPull(p)).catch(() => {});   // a download started in the first step
+    };
     void poll();
-    const t = setInterval(poll, 3000);   // picks up a download that finishes in the first step
+    const t = setInterval(poll, 1500);
     return () => { alive = false; clearInterval(t); };
   }, []);
-  const text = models === null ? "Checking…" : models.length ? "Included. Runs on this computer." : "No model downloaded yet. Connect Claude Code, Codex or Gemini CLI, or download one when you are online.";
+  const pulling = pull?.state === "pulling";
+  const text = pulling
+    ? `Downloading ${pull.model}… ${pull.percent}%`
+    : models === null ? "Checking…" : models.length ? "Included. Runs on this computer." : "No model downloaded yet. Connect Claude Code, Codex or Gemini CLI, or download one when you are online.";
   return (
     <div className="flex items-center gap-3 border border-border px-3 py-2">
       <Icon name="bot" className="size-4 shrink-0" />
-      <div className="flex flex-1 flex-col">
+      <div className="flex flex-1 flex-col gap-1">
         <span className="text-sm text-foreground">Local assistant</span>
+        {pulling && <Bar percent={pull.percent} />}
         <span className="text-xs text-muted-foreground" role="status">{text}</span>
       </div>
-    </div>
-  );
-}
-
-/** Groq and Gemini keys, the same key files Settings → Providers writes; the agent and OpenCode read them. A key is
- *  pasted here, saved, and never shown again. */
-function ProviderKeysRow() {
-  const [list, setList] = useState<ProviderKeys["providers"] | null>(null);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [error, setError] = useState("");
-  useEffect(() => {
-    host.providersStatus().then((r) => setList(r.providers)).catch((e: Error) => setError(e.message));
-  }, []);
-  const save = (id: string) =>
-    host.providersSet(id, drafts[id] ?? "")
-      .then((r) => { setList(r.providers); setDrafts((d) => ({ ...d, [id]: "" })); setError(""); })
-      .catch((e: Error) => setError(e.message));
-  const remove = (id: string) =>
-    host.providersRemove(id).then((r) => { setList(r.providers); setError(""); }).catch((e: Error) => setError(e.message));
-  return (
-    <div className="flex flex-col gap-2 border border-border px-3 py-2">
-      <span className="text-sm text-foreground">Free model keys</span>
-      <span className="text-xs text-muted-foreground">Create a key on each provider's site, then paste it here.</span>
-      {(list ?? []).map((p) => (
-        <div key={p.id} className="flex items-center gap-2">
-          <div className="flex w-24 flex-col">
-            <span className="text-xs text-foreground">{p.name}</span>
-            <span className="truncate text-[10px] text-muted-foreground">{p.set ? "Key set" : p.key_page}</span>
-          </div>
-          <Input
-            type="password"
-            autoComplete="off"
-            value={drafts[p.id] ?? ""}
-            onChange={(e) => setDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
-            placeholder={p.set ? "Paste to replace" : "Paste the key"}
-            aria-label={`${p.name} API key`}
-            className="min-w-0 flex-1"
-          />
-          <Button type="button" disabled={!(drafts[p.id] ?? "").trim()} onClick={() => save(p.id)}>Save</Button>
-          {p.set && <Button type="button" onClick={() => remove(p.id)}>Remove</Button>}
-        </div>
-      ))}
-      {error && <span className="text-xs text-destructive" role="status">{error}</span>}
     </div>
   );
 }
@@ -88,27 +62,28 @@ function HarnessRow({ id, name }: { id: string; name: string }) {
   const label = !st
     ? "Checking…"
     : st.installing
-      ? "Downloading…"
+      ? `Downloading… ${st.percent ?? 0}%`
       : !st.installed
         ? st.error || (st.installable ? "Not downloaded yet" : "Not installed")
         : st.signed_in
-          ? "Signed in"
+          ? st.keys?.length ? `Key set: ${st.keys.join(", ")}` : "Signed in"
           : st.unchecked
             ? "Could not check (no internet?)"
             : "Signed out";
   return (
     <div className="flex items-center gap-3 border border-border px-3 py-2">
       <HarnessMark id={id} className="size-5 shrink-0" />
-      <div className="flex flex-1 flex-col">
+      <div className="flex flex-1 flex-col gap-1">
         <span className="text-sm text-foreground">{name}</span>
+        {st?.installing && <Bar percent={st.percent ?? 0} />}
         <span className="text-xs text-muted-foreground" role="status">{error || (started && st && !st.signed_in ? (st.window_only ? "Finish signing in in the window that opened." : "Finish signing in on the page that opened in the browser.") : label)}</span>
         {started && st && !st.signed_in && !st.window_only && (
           <button type="button" className="w-fit text-xs text-muted-foreground underline" onClick={() => { setError(""); host.harnessLogin(id, true).catch((e: Error) => setError(e.message)); }}>Page did not open? Show the sign-in window</button>
         )}
       </div>
-      {st && !st.installed && st.installable && (
-        <Button type="button" variant="primary" disabled={st.installing} onClick={() => { setError(""); host.harnessInstall(id).catch((e: Error) => setError(e.message)); }}>
-          {st.installing ? "Downloading…" : st.error ? "Try again" : "Download"}
+      {st && !st.installed && st.installable && !st.installing && (
+        <Button type="button" variant="primary" onClick={() => { setError(""); host.harnessInstall(id).catch((e: Error) => setError(e.message)); }}>
+          {st.error ? "Try again" : "Download"}
         </Button>
       )}
       {st?.installed && !st.signed_in && (
@@ -136,7 +111,7 @@ function VoiceRow() {
     <div className="flex flex-col gap-2 border border-border px-3 py-2">
       <span className="text-sm text-foreground">Talk to your assistant (optional)</span>
       <span className="text-xs text-muted-foreground">Speech in and out, all on this computer. About 430 MB.</span>
-      {pulling && <div className="h-1 w-full bg-border"><div className="h-1 bg-foreground" style={{ width: `${st.percent}%` }} /></div>}
+      {pulling && <Bar percent={st.percent} />}
       <span className="text-xs text-muted-foreground" role="status">
         {done ? "Ready." : pulling ? `Downloading… ${st.percent}%` : st.error || error}
       </span>
@@ -162,12 +137,24 @@ function ModelStep() {
   const machine = `${h.ram_gb} GB memory, ${h.cores} processor cores` + (h.vram_gb && !h.virtual ? `, ${h.vram_gb} GB of video memory` : "") + (h.virtual ? ", in a virtual machine" : "") + `, ${h.disk_free_gb} GB free`;
   return (
     <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-3 border border-border px-3 py-2">
+        <Icon name="bot" className="size-5 shrink-0" />
+        <div className="flex flex-1 flex-col">
+          <span className="text-sm text-foreground">Why a local model</span>
+          <span className="text-xs text-muted-foreground">
+            The Assistant app runs on it: it answers and changes this desktop with no account and no internet, right on this computer.
+          </span>
+        </div>
+        <Button type="button" onClick={() => { setError(""); host.openApp("assistant").catch((e: Error) => setError(e.message)); }}>
+          Open the Assistant
+        </Button>
+      </div>
       <p className="text-xs text-muted-foreground">{machine}</p>
       {r.model ? (
         <div className="flex flex-col gap-2 border border-border px-3 py-2">
           <span className="text-sm text-foreground">Best for this computer: {r.model} ({r.size_gb} GB)</span>
           <span className="text-xs text-muted-foreground">It {r.why}.</span>
-          {st.state === "pulling" && <div className="h-1 w-full bg-border"><div className="h-1 bg-foreground" style={{ width: `${st.percent}%` }} /></div>}
+          {st.state === "pulling" && <Bar percent={st.percent} />}
           <span className="text-xs text-muted-foreground" role="status">
             {st.state === "pulling" ? `Downloading… ${st.percent}%` : st.state === "done" ? "Ready. Your assistant runs on this computer." : st.error || (error ? error : "")}
           </span>
@@ -262,6 +249,26 @@ function Demo() {
   );
 }
 
+/** The last step: every app on the desktop and what it does, from the start menu's own list (~/.config/favorites). */
+function AppList() {
+  const [list, setList] = useState<{ name: string; about: string }[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => { host.apps().then(setList).catch((e: Error) => setError(e.message)); }, []);
+  return (
+    <div className="flex flex-col gap-2">
+      <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto pr-1">
+        {(list ?? []).map((a) => (
+          <li key={a.name} className="flex flex-col border border-border px-3 py-2">
+            <span className="text-sm text-foreground">{a.name}</span>
+            {a.about && <span className="text-xs text-muted-foreground">{a.about}</span>}
+          </li>
+        ))}
+      </ul>
+      <p className="min-h-4 text-xs text-muted-foreground" role="status">{error || (list ? "They are all in the start menu, top left." : "Loading…")}</p>
+    </div>
+  );
+}
+
 /**
  * First run in the user's session (screenhost `#welcome`, a normal window): choose and sign in to your assistants. Each
  * harness signs in through its own flow in a terminal window; this only shows who is signed in. More harnesses
@@ -295,18 +302,14 @@ export function Welcome() {
                   <HarnessRow id="codex" name="Codex" />
                   <HarnessRow id="gemini" name="Gemini CLI" />
                   <HarnessRow id="opencode" name="OpenCode" />
-                  <ProviderKeysRow />
                   <LocalRow />
-                  <p className="text-xs text-muted-foreground">Download and sign in to the ones you use. You can add more later in Settings.</p>
+                  <p className="text-xs text-muted-foreground">Download and sign in to the ones you use. OpenCode's keys, and more sign-ins, are in Settings → Providers.</p>
                 </div>
               ),
             },
             { id: "theme", title: "Pick a look", skippable: true, content: <ThemePicker /> },
-            {
-              id: "ready",
-              title: "Try asking it to…",
-              content: <Demo />,
-            },
+            { id: "ready", title: "Try asking it to…", content: <Demo /> },
+            { id: "apps", title: "Your apps", content: <AppList /> },
           ]}
         />
       </div>
