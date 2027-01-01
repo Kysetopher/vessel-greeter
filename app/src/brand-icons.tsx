@@ -2,7 +2,7 @@
  * The logos of the assistants a person can sign in to (welcome window → assistants). Shown as the companies draw them: a
  * product's own mark in its own colour (Claude Code's orange), a mono mark in the theme's text colour (OpenAI).
  * Single-colour paths from lobehub/lobe-icons (MIT, see brand-icons.NOTICE.md); the marks themselves belong to their
- * owners (Anthropic, OpenAI, Google) and only identify their products here. Not part of the design system's own icon set
+ * owners (Anthropic, OpenAI, Google, OpenCode) and only identify their products here. Not part of the design system's own icon set
  * (Lucide): these are third-party brand marks.
  */
 const CLAUDE_ORANGE = "#D97757";   // Anthropic's brand colour for Claude
@@ -23,9 +23,14 @@ const MARKS: Record<string, { title: string; color: string; d: string }> = {
     color: "currentColor",   // lobe-icons' mono mark (Google's own is a gradient)
     d: "M12 24A14.304 14.304 0 000 12 14.304 14.304 0 0012 0a14.305 14.305 0 0012 12 14.305 14.305 0 00-12 12",
   },
+  opencode: {
+    title: "OpenCode",
+    color: "currentColor",   // lobe-icons' icons/opencode.svg, the same mark Settings → Providers shows
+    d: "M16 6H8v12h8V6zm4 16H4V2h16v20z",
+  },
 };
 
-/** The mark of a harness (`claude`, `codex`, `gemini`), or nothing for an id without one. */
+/** The mark of a harness (`claude`, `codex`, `gemini`, `opencode`), or nothing for an id without one. */
 export function HarnessMark({ id, className }: { id: string; className?: string }) {
   const m = MARKS[id];
   if (!m) return null;

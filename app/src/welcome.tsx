@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, Icon } from "@chris/ui";
+import { Button, Icon, Input } from "@chris/ui";
 import { OnboardingFlow, ScreenShell } from "@chris/ui/screens";
 import { HullAnimation } from "@chris/brand";
 import { applyOverrides, applyTheme } from "@chris/tokens/runtime";
 import { HarnessMark } from "./brand-icons";
-import { host, type ModelCheck } from "./host";
+import { host, type ModelCheck, type ProviderKeys } from "./host";
 
-type State = { installed: boolean; signed_in: boolean; unchecked?: boolean; window_only?: boolean } | null;
+type State = Awaited<ReturnType<typeof host.harnessStatus>> | null;
 
 /** One harness: its own status, and a button that opens its own sign-in (a terminal window; nothing passes through here). */
 /** The local assistant: says whether a model is on disk, so it never claims to work when it cannot answer. */
@@ -31,6 +31,49 @@ function LocalRow() {
   );
 }
 
+/** Groq and Gemini keys, the same key files Settings → Providers writes; the agent and OpenCode read them. A key is
+ *  pasted here, saved, and never shown again. */
+function ProviderKeysRow() {
+  const [list, setList] = useState<ProviderKeys["providers"] | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [error, setError] = useState("");
+  useEffect(() => {
+    host.providersStatus().then((r) => setList(r.providers)).catch((e: Error) => setError(e.message));
+  }, []);
+  const save = (id: string) =>
+    host.providersSet(id, drafts[id] ?? "")
+      .then((r) => { setList(r.providers); setDrafts((d) => ({ ...d, [id]: "" })); setError(""); })
+      .catch((e: Error) => setError(e.message));
+  const remove = (id: string) =>
+    host.providersRemove(id).then((r) => { setList(r.providers); setError(""); }).catch((e: Error) => setError(e.message));
+  return (
+    <div className="flex flex-col gap-2 border border-border px-3 py-2">
+      <span className="text-sm text-foreground">Free model keys</span>
+      <span className="text-xs text-muted-foreground">Create a key on each provider's site, then paste it here.</span>
+      {(list ?? []).map((p) => (
+        <div key={p.id} className="flex items-center gap-2">
+          <div className="flex w-24 flex-col">
+            <span className="text-xs text-foreground">{p.name}</span>
+            <span className="truncate text-[10px] text-muted-foreground">{p.set ? "Key set" : p.key_page}</span>
+          </div>
+          <Input
+            type="password"
+            autoComplete="off"
+            value={drafts[p.id] ?? ""}
+            onChange={(e) => setDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
+            placeholder={p.set ? "Paste to replace" : "Paste the key"}
+            aria-label={`${p.name} API key`}
+            className="min-w-0 flex-1"
+          />
+          <Button type="button" disabled={!(drafts[p.id] ?? "").trim()} onClick={() => save(p.id)}>Save</Button>
+          {p.set && <Button type="button" onClick={() => remove(p.id)}>Remove</Button>}
+        </div>
+      ))}
+      {error && <span className="text-xs text-destructive" role="status">{error}</span>}
+    </div>
+  );
+}
+
 function HarnessRow({ id, name }: { id: string; name: string }) {
   const [st, setSt] = useState<State>(null);
   const [error, setError] = useState("");
@@ -42,7 +85,17 @@ function HarnessRow({ id, name }: { id: string; name: string }) {
     const t = setInterval(poll, 3000);   // picks up the sign-in as soon as it finishes in the other window
     return () => { alive = false; clearInterval(t); };
   }, [id]);
-  const label = !st ? "Checking…" : !st.installed ? "Not installed" : st.signed_in ? "Signed in" : st.unchecked ? "Could not check (no internet?)" : "Signed out";
+  const label = !st
+    ? "Checking…"
+    : st.installing
+      ? "Downloading…"
+      : !st.installed
+        ? st.error || (st.installable ? "Not downloaded yet" : "Not installed")
+        : st.signed_in
+          ? "Signed in"
+          : st.unchecked
+            ? "Could not check (no internet?)"
+            : "Signed out";
   return (
     <div className="flex items-center gap-3 border border-border px-3 py-2">
       <HarnessMark id={id} className="size-5 shrink-0" />
@@ -53,6 +106,11 @@ function HarnessRow({ id, name }: { id: string; name: string }) {
           <button type="button" className="w-fit text-xs text-muted-foreground underline" onClick={() => { setError(""); host.harnessLogin(id, true).catch((e: Error) => setError(e.message)); }}>Page did not open? Show the sign-in window</button>
         )}
       </div>
+      {st && !st.installed && st.installable && (
+        <Button type="button" variant="primary" disabled={st.installing} onClick={() => { setError(""); host.harnessInstall(id).catch((e: Error) => setError(e.message)); }}>
+          {st.installing ? "Downloading…" : st.error ? "Try again" : "Download"}
+        </Button>
+      )}
       {st?.installed && !st.signed_in && (
         <Button type="button" variant="primary" onClick={() => { setError(""); setStarted(true); host.harnessLogin(id).catch((e: Error) => setError(e.message)); }}>Sign in</Button>
       )}
@@ -237,8 +295,9 @@ export function Welcome() {
                   <HarnessRow id="codex" name="Codex" />
                   <HarnessRow id="gemini" name="Gemini CLI" />
                   <HarnessRow id="opencode" name="OpenCode" />
+                  <ProviderKeysRow />
                   <LocalRow />
-                  <p className="text-xs text-muted-foreground">Sign in to the ones you use. You can add more later in Settings.</p>
+                  <p className="text-xs text-muted-foreground">Download and sign in to the ones you use. You can add more later in Settings.</p>
                 </div>
               ),
             },
