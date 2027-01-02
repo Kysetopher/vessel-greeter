@@ -174,8 +174,8 @@ function ModelStep() {
           <span className="text-sm text-foreground">This computer can't run a local model: {r.why}.</span>
           <span className="text-xs text-muted-foreground">
             The Assistant works with a cloud model: add a Groq or Gemini key in Settings → Providers (OpenCode uses the same key).
-            Without a local model, what has to stay on this computer isn't available: private tasks, and the Assistant
-            working with no internet.
+            Without a local model, the cloud model sees what the Assistant works with, your screen, microphone and files
+            included, and the Assistant needs the internet.
           </span>
           {error && <span className="text-xs text-muted-foreground" role="status">{error}</span>}
         </div>
