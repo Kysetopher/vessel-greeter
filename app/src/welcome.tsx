@@ -220,35 +220,6 @@ function ThemePicker() {
   );
 }
 
-const EXAMPLES = [
-  "Make the top bar a bit taller",
-  "Switch to a light theme in the evening",
-  "Open the planner and add a task for tomorrow",
-  "Show me everything you changed today, and undo the last change",
-];
-
-/** The last step: what to ask, and a button to ask it. The assistant changes this desktop, asks before it does, and keeps an undo. */
-function Demo() {
-  const [error, setError] = useState("");
-  return (
-    <div className="flex flex-col gap-3">
-      <ul className="flex flex-col gap-1">
-        {EXAMPLES.map((t) => (
-          <li key={t} className="flex items-center gap-2 border border-border px-3 py-2 text-sm text-foreground">
-            <Icon name="message-square" className="size-4 shrink-0 text-muted-foreground" />“{t}”
-          </li>
-        ))}
-      </ul>
-      <p className="text-xs text-muted-foreground">It asks before it changes anything, and every change can be undone.</p>
-      <div className="flex gap-2">
-        <Button type="button" variant="primary" onClick={() => { setError(""); host.openApp("assistant").catch((e: Error) => setError(e.message)); }}>Open the assistant</Button>
-        <Button type="button" onClick={() => { setError(""); host.openApp("terminal").catch((e: Error) => setError(e.message)); }}>Open a terminal</Button>
-      </div>
-      <p className="min-h-4 text-xs text-muted-foreground" role="status">{error}</p>
-    </div>
-  );
-}
-
 /** The last step: every app on the desktop and what it does, from the start menu's own list (~/.config/favorites). */
 function AppList() {
   const [list, setList] = useState<{ name: string; about: string }[] | null>(null);
@@ -308,7 +279,6 @@ export function Welcome() {
               ),
             },
             { id: "theme", title: "Pick a look", skippable: true, content: <ThemePicker /> },
-            { id: "ready", title: "Try asking it to…", content: <Demo /> },
             { id: "apps", title: "Your apps", content: <AppList /> },
           ]}
         />
