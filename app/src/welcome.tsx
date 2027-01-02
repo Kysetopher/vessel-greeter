@@ -22,6 +22,8 @@ function Bar({ percent }: { percent: number }) {
 function LocalRow() {
   const [models, setModels] = useState<string[] | null>(null);
   const [pull, setPull] = useState<Awaited<ReturnType<typeof host.modelStatus>> | null>(null);
+  const [cloud, setCloud] = useState(false);
+  useEffect(() => { host.modelCheck().then((c) => setCloud(c.recommendation.verdict === "cloud")).catch(() => {}); }, []);
   useEffect(() => {
     let alive = true;
     const poll = () => {
@@ -33,7 +35,9 @@ function LocalRow() {
     return () => { alive = false; clearInterval(t); };
   }, []);
   const pulling = pull?.state === "pulling";
-  const text = pulling
+  const text = cloud && !models?.length
+    ? "Not available on this computer: it has no graphics card for a local model. The Assistant uses your cloud key."
+    : pulling
     ? `Downloading ${pull.model}… ${pull.percent}%`
     : models === null ? "Checking…" : models.length ? "Included. Runs on this computer." : "No model downloaded yet. Connect Claude Code, Codex or Gemini CLI, or download one when you are online.";
   return (
@@ -134,19 +138,22 @@ function ModelStep() {
   }, []);
   if (!c) return <p className="text-sm text-muted-foreground" role="status">{error || "Looking at this computer…"}</p>;
   const h = c.hardware, r = c.recommendation;
+  const cloud = r.verdict === "cloud";
   const machine = `${h.ram_gb} GB memory, ${h.cores} processor cores` + (h.vram_gb && !h.virtual ? `, ${h.vram_gb} GB of video memory` : "") + (h.virtual ? ", in a virtual machine" : "") + `, ${h.disk_free_gb} GB free`;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-3 border border-border px-3 py-2">
         <Icon name="bot" className="size-5 shrink-0" />
         <div className="flex flex-1 flex-col">
-          <span className="text-sm text-foreground">Why a local model</span>
+          <span className="text-sm text-foreground">{cloud ? "The Assistant uses a cloud model here" : "Why a local model"}</span>
           <span className="text-xs text-muted-foreground">
-            The Assistant app runs on it: it answers and changes this desktop with no account and no internet, right on this computer.
+            {cloud
+              ? "It answers and changes this desktop with a cloud model, using the key you add for OpenCode."
+              : "The Assistant app runs on it: it answers and changes this desktop with no account and no internet, right on this computer."}
           </span>
         </div>
-        <Button type="button" onClick={() => { setError(""); host.openApp("assistant").catch((e: Error) => setError(e.message)); }}>
-          Open the Assistant
+        <Button type="button" onClick={() => { setError(""); host.openApp(cloud ? "providers" : "assistant").catch((e: Error) => setError(e.message)); }}>
+          {cloud ? "Add a key" : "Open the Assistant"}
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">{machine}</p>
@@ -164,13 +171,18 @@ function ModelStep() {
         </div>
       ) : (
         <div className="flex flex-col gap-1 border border-border px-3 py-2">
-          <span className="text-sm text-foreground">This computer is too small for a local model.</span>
-          <span className="text-xs text-muted-foreground">Sign in to Claude, Codex or Gemini in the next step, or give it more memory.</span>
+          <span className="text-sm text-foreground">This computer can't run a local model: {r.why}.</span>
+          <span className="text-xs text-muted-foreground">
+            The Assistant works with a cloud model: add a Groq or Gemini key in Settings → Providers (OpenCode uses the same key).
+            Without a local model, what has to stay on this computer isn't available: private tasks, and the Assistant
+            working with no internet.
+          </span>
+          {error && <span className="text-xs text-muted-foreground" role="status">{error}</span>}
         </div>
       )}
       {r.upgrade && <p className="text-xs text-muted-foreground">{r.upgrade.needs}.</p>}
       {c.voice && <VoiceRow />}
-      <p className="text-xs text-muted-foreground">You can keep going while it downloads, or skip: no internet needed to use the desktop.</p>
+      {!cloud && <p className="text-xs text-muted-foreground">You can keep going while it downloads, or skip: no internet needed to use the desktop.</p>}
     </div>
   );
 }
